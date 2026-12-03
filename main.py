@@ -1,31 +1,55 @@
-import json, os, pathlib, sys
+import os
+import sys
+import json
+import pathlib
 
 CAP = 140
+DRAMA = "fainted"
+LEAF = "entry.txt"
 
 
-def load(stage):
-    src = pathlib.Path(stage["root"]) / "entry.txt"
-    stage["text"] = src.read_text(encoding="utf-8").strip()
+def pour():
+    root = pathlib.Path(__file__).resolve().parent
+    return (root / LEAF).read_text(encoding="utf-8").strip()
 
 
-def inspect(stage):
-    if not stage["text"] or len(stage["text"]) > CAP:
-        sys.exit("houseplant complaint rejected")
-    stage["chars"] = len(stage["text"])
+def greenhouse(line):
+    memo = {"chars": len(line), "clues": []}
+    if memo["chars"] == 0:
+        memo["clues"].append("the pot is empty")
+    if memo["chars"] > CAP:
+        memo["clues"].append("overwatered past the cap")
+    if DRAMA not in line:
+        memo["clues"].append("no theatrics detected")
+    return memo
 
 
-def publish(stage):
-    dest = pathlib.Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
-    dest.mkdir(parents=True, exist_ok=True)
-    (dest / "entry.txt").write_bytes(stage["text"].encode("utf-8") + b"\n")
+def sunlight(line):
+    return {"cap": CAP, "shade_left": CAP - len(line)}
 
 
-def main():
-    stage = {"root": pathlib.Path(__file__).resolve().parent}
-    for step in (load, inspect, publish):
-        step(stage)
-    print(json.dumps({"voice": "houseplant", "chars": stage["chars"], "drama": "staged", "tag": "dqhp-r62"}))
+def repot(line):
+    shelf = pathlib.Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+    shelf.mkdir(parents=True, exist_ok=True)
+    pot = shelf / LEAF
+    pot.write_bytes(line.encode("utf-8") + b"\n")
+    return pot
+
+
+def curtain():
+    line = pour()
+    memo = greenhouse(line)
+    if memo["clues"]:
+        memo["verdict"] = "wilted"
+        print(json.dumps(memo))
+        return 1
+    pot = repot(line)
+    memo["verdict"] = "blooming"
+    memo["potted_in"] = str(pot)
+    memo["sunlight"] = sunlight(line)
+    print(json.dumps(memo))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(curtain())
